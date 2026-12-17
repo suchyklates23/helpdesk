@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% if ticket %}
+    {% set page_title = "Edytuj zgłoszenie" %}
+{% else %}
+    {% set page_title = "Nowe zgłoszenie" %}
+{% endif %}
+
+{% block title %}{{ page_title }} | HelpDesk{% endblock %}
+
+{% block content %}
+<section class="form-card">
+    <a class="back-link" href="{% if ticket %}{{ url_for('ticket_details', ticket_id=ticket.id) }}{% else %}{{ url_for('dashboard') }}{% endif %}">← Wróć</a>
+    <p class="eyebrow">ZGŁOSZENIE IT</p>
+    <h1>{{ page_title }}</h1>
+
+    <form method="post" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="title">Tytuł</label>
+        <input id="title" name="title" type="text" maxlength="150" value="{{ ticket.title if ticket else '' }}" required>
+
+        <label for="description">Opis problemu</label>
+        <textarea id="description" name="description" rows="6" required>{{ ticket.description if ticket else '' }}</textarea>
+
+        <label for="priority">Priorytet</label>
+        <select id="priority" name="priority">
+            {% for value, label in priorities.items() %}
+                <option value="{{ value }}" {% if (ticket and ticket.priority == value) or (not ticket and value == 'medium') %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+
+        {% if ticket and g.user.role == 'admin' %}
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                {% for value, label in statuses.items() %}
+                    <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        {% endif %}
+
+        <button class="button primary full" type="submit">Zapisz</button>
+    </form>
+</section>
+{% endblock %}
