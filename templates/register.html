@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Rejestracja | HelpDesk{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+    <p class="eyebrow">ZACZNIJ KORZYSTAĆ</p>
+    <h1>Utwórz konto</h1>
+    <p class="muted">Załóż konto, aby dodawać i śledzić zgłoszenia.</p>
+
+    <form method="post" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <label for="name">Imię lub nazwa użytkownika</label>
+        <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required>
+
+        <label for="email">Adres e-mail</label>
+        <input id="email" name="email" type="email" maxlength="190" autocomplete="email" required>
+
+        <label for="password">Hasło</label>
+        <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+        <small>Hasło musi mieć co najmniej 8 znaków.</small>
+
+        <button class="button primary full" type="submit">Utwórz konto</button>
+    </form>
+
+    <p class="auth-bottom">Masz już konto? <a href="{{ url_for('login') }}">Zaloguj się</a></p>
+</section>
+{% endblock %}
