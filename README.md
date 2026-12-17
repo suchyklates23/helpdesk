@@ -1,54 +1,44 @@
-# HelpDesk – system zgłoszeń IT
+# HelpDesk
 
-Prosta aplikacja webowa do zgłaszania i obsługi problemów technicznych. Projekt wykorzystuje Python, Flask, MySQL, HTML, CSS i JavaScript.
+Prosta aplikacja do zgłaszania problemów z komputerem lub siecią. Użytkownik może dodać zgłoszenie i sprawdzić, czy zostało rozwiązane. Administrator widzi wszystkie zgłoszenia i może zmieniać ich status.
 
-## Funkcje
-- Rejestracja i logowanie użytkowników.
-- Bezpieczne przechowywanie haseł w postaci hashy.
-- Dodawanie i edytowanie zgłoszeń.
-- Priorytety: niski, średni i wysoki.
-- Statusy: nowe, w trakcie i rozwiązane.
-- Filtrowanie zgłoszeń po statusie i priorytecie.
-- Panel administratora z podglądem wszystkich zgłoszeń.
-- Zmiana statusu i usuwanie zgłoszeń przez administratora.
-- Kontrola dostępu do zgłoszeń i ochrona formularzy tokenem CSRF.
+## Technologie
 
-## Wymagania
-- Python 3.10 lub nowszy.
-- MySQL albo MariaDB (np. uruchomiony przez XAMPP).
-- pip.
+Python, Flask, MySQL, HTML i CSS.
 
-## Uruchomienie lokalne
+## Jak uruchomić
+
 1. Uruchom MySQL w XAMPP.
-2. W phpMyAdmin uruchom zawartość pliku `schema.sql`.
-3. Utwórz środowisko: `python -m venv .venv`.
-4. Aktywuj je w Windows PowerShell: `.venv\Scripts\Activate.ps1`.
-5. Zainstaluj biblioteki: `pip install -r requirements.txt`.
-6. Skopiuj `.env.example` do `.env` i ustaw własny `SECRET_KEY` oraz dane do MySQL.
-7. Uruchom aplikację: `python app.py`.
-8. Otwórz `http://127.0.0.1:5000`.
+2. Otwórz phpMyAdmin i zaimportuj plik database.sql.
+3. W terminalu projektu wpisz:
 
-## Konto administratora
-Nowe konta mają zwykłą rolę `user`. Aby nadać sobie rolę administratora, po rejestracji wykonaj w phpMyAdmin zapytanie, podstawiając swój adres e-mail:
+   python -m venv .venv
 
-`UPDATE users SET role = 'admin' WHERE email = 'twoj@email.pl';`
+4. Aktywuj środowisko w PowerShell:
 
-Wyloguj się i zaloguj ponownie, żeby odświeżyć rolę.
+   .venv\Scripts\Activate.ps1
 
-## Bezpieczeństwo
-- Nie publikuj pliku `.env` ani prawdziwych haseł.
-- Ustaw własny, losowy `SECRET_KEY`.
-- Na serwerze z HTTPS ustaw `COOKIE_SECURE=1`.
-- Przed wdrożeniem produkcyjnym dodaj testy, ograniczenie liczby prób logowania i resetowanie hasła.
+5. Zainstaluj potrzebne biblioteki:
 
-## Struktura
-```text
-helpdesk/
-├── app.py
-├── db.py
-├── schema.sql
-├── requirements.txt
-├── .env.example
-├── templates/
-└── static/
-```
+   pip install -r requirements.txt
+
+6. Skopiuj .env.example jako .env i wpisz swoje dane do MySQL. Ustaw też własny SECRET_KEY.
+7. Uruchom aplikację:
+
+   python app.py
+
+8. Wejdź na stronę http://127.0.0.1:5000.
+
+## Administrator
+
+Po założeniu konta można nadać mu uprawnienia administratora w phpMyAdmin:
+
+    UPDATE users SET role = 'admin' WHERE email = 'twoj@email.pl';
+
+## Pliki
+
+- app.py – kod aplikacji
+- database.sql – tabele bazy danych
+- templates – strony HTML
+- static/style.css – wygląd strony
+- .env – lokalne ustawienia, tego pliku nie wrzucaj na GitHuba
