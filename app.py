@@ -8,79 +8,69 @@ from flask_wtf.csrf import CSRFProtect
 from mysql.connector import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import get_connection
-
 load_dotenv()
 
 app = Flask(__name__)
-secret_key = os.getenv("SECRET_KEY")
-if not secret_key:
-    raise RuntimeError("Brak SECRET_KEY. Skopiuj .env.example do .env i ustaw własny klucz.")
-
-app.config["SECRET_KEY"] = secret_key
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.getenv("COOKIE_SECURE", "0") == "1"
+
+if not app.config["SECRET_KEY"]:
+    raise RuntimeError("Ustaw SECRET_KEY w pliku .env")
 
 csrf = CSRFProtect(app)
 
-STATUSES = {
+STATUS = {
     "new": "Nowe",
     "in_progress": "W trakcie",
-    "resolved": "Rozwiązane",
+    "resolved": "Rozwiązane"
 }
 
-PRIORITIES = {
+PRIORITY = {
     "low": "Niski",
     "medium": "Średni",
-    "high": "Wysoki",
+    "high": "Wysoki"
 }
+
+
+def connect_db():
+    return mysql.connector.connect(
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.getenv("DB_USER", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+        database=os.getenv("DB_NAME", "helpdesk")
+    )
 
 
 def login_required(view):
     @wraps(view)
-    def wrapped_view(**kwargs):
-        if g.user is None:
+    def check_login(*args, **kwargs):
+        if not g.user:
             return redirect(url_for("login"))
-        return view(**kwargs)
-
-    return wrapped_view
-
-
-def admin_required(view):
-    @wraps(view)
-    @login_required
-    def wrapped_view(**kwargs):
-        if g.user["role"] != "admin":
-            abort(403)
-        return view(**kwargs)
-
-    return wrapped_view
+        return view(*args, **kwargs)
+    return check_login
 
 
 @app.before_request
 def load_user():
-    user_id = session.get("user_id")
     g.user = None
 
-    if user_id is not None:
-        connection = get_connection()
-        cursor = connection.cursor(dictionary=True)
+    if "user_id" in session:
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
         cursor.execute(
             "SELECT id, name, email, role FROM users WHERE id = %s",
-            (user_id,),
+            (session["user_id"],)
         )
         g.user = cursor.fetchone()
         cursor.close()
-        connection.close()
+        db.close()
 
 
 @app.context_processor
-def add_template_data():
-    return {
-        "statuses": STATUSES,
-        "priorities": PRIORITIES,
-    }
+def template_data():
+    return {"STATUS": STATUS, "PRIORITY": PRIORITY}
 
 
 @app.route("/")
@@ -96,36 +86,31 @@ def register():
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
+        name = request.form["name"].strip()
+        email = request.form["email"].strip().lower()
+        password = request.form["password"]
 
-        if not name or not email or not password:
-            flash("Wypełnij wszystkie pola.", "error")
-        elif len(password) < 8:
-            flash("Hasło musi mieć co najmniej 8 znaków.", "error")
+        if not name or not email or len(password) < 8:
+            flash("Wypełnij pola. Hasło musi mieć minimum 8 znaków.")
         else:
-            connection = get_connection()
-            cursor = connection.cursor()
+            db = connect_db()
+            cursor = db.cursor()
 
             try:
                 cursor.execute(
                     "INSERT INTO users (name, email, password_hash) VALUES (%s, %s, %s)",
-                    (name, email, generate_password_hash(password)),
+                    (name, email, generate_password_hash(password))
                 )
-                connection.commit()
-                user_id = cursor.lastrowid
-                session.clear()
-                session["user_id"] = user_id
-                flash("Konto zostało utworzone.", "success")
+                db.commit()
+                session["user_id"] = cursor.lastrowid
                 return redirect(url_for("dashboard"))
             except IntegrityError:
-                flash("Konto z takim adresem e-mail już istnieje.", "error")
+                flash("Konto z takim adresem e-mail już istnieje.")
             finally:
                 cursor.close()
-                connection.close()
+                db.close()
 
-    return render_template("register.html")
+    return render_template("konto.html", register=True)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -134,31 +119,30 @@ def login():
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
+        email = request.form["email"].strip().lower()
+        password = request.form["password"]
 
-        connection = get_connection()
-        cursor = connection.cursor(dictionary=True)
+        db = connect_db()
+        cursor = db.cursor(dictionary=True)
         cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
         user = cursor.fetchone()
         cursor.close()
-        connection.close()
+        db.close()
 
-        if user is None or not check_password_hash(user["password_hash"], password):
-            flash("Nieprawidłowy e-mail lub hasło.", "error")
-        else:
+        if user and check_password_hash(user["password_hash"], password):
             session.clear()
             session["user_id"] = user["id"]
             return redirect(url_for("dashboard"))
 
-    return render_template("login.html")
+        flash("Nieprawidłowy e-mail lub hasło.")
+
+    return render_template("konto.html", register=False)
 
 
 @app.route("/logout", methods=["POST"])
 @login_required
 def logout():
     session.clear()
-    flash("Wylogowano.", "success")
     return redirect(url_for("login"))
 
 
@@ -168,8 +152,8 @@ def dashboard():
     status = request.args.get("status", "")
     priority = request.args.get("priority", "")
 
-    query = """
-        SELECT tickets.*, users.name AS creator_name
+    sql = """
+        SELECT tickets.*, users.name AS author
         FROM tickets
         JOIN users ON tickets.user_id = users.id
     """
@@ -180,86 +164,55 @@ def dashboard():
         conditions.append("tickets.user_id = %s")
         values.append(g.user["id"])
 
-    if status in STATUSES:
+    if status in STATUS:
         conditions.append("tickets.status = %s")
         values.append(status)
     else:
         status = ""
 
-    if priority in PRIORITIES:
+    if priority in PRIORITY:
         conditions.append("tickets.priority = %s")
         values.append(priority)
     else:
         priority = ""
 
     if conditions:
-        query += " WHERE " + " AND ".join(conditions)
+        sql += " WHERE " + " AND ".join(conditions)
 
-    query += " ORDER BY tickets.created_at DESC"
+    sql += " ORDER BY tickets.created_at DESC"
 
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
-    cursor.execute(query, tuple(values))
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(sql, tuple(values))
     tickets = cursor.fetchall()
     cursor.close()
-    connection.close()
+    db.close()
 
     return render_template(
         "dashboard.html",
         tickets=tickets,
         selected_status=status,
-        selected_priority=priority,
+        selected_priority=priority
     )
 
 
-@app.route("/tickets/new", methods=["GET", "POST"])
-@login_required
-def new_ticket():
-    if request.method == "POST":
-        title = request.form.get("title", "").strip()
-        description = request.form.get("description", "").strip()
-        priority = request.form.get("priority", "medium")
-
-        if not title or not description:
-            flash("Podaj tytuł i opis zgłoszenia.", "error")
-        elif priority not in PRIORITIES:
-            flash("Wybierz prawidłowy priorytet.", "error")
-        else:
-            connection = get_connection()
-            cursor = connection.cursor()
-            cursor.execute(
-                """
-                INSERT INTO tickets (user_id, title, description, priority)
-                VALUES (%s, %s, %s, %s)
-                """,
-                (g.user["id"], title, description, priority),
-            )
-            connection.commit()
-            cursor.close()
-            connection.close()
-            flash("Zgłoszenie zostało dodane.", "success")
-            return redirect(url_for("dashboard"))
-
-    return render_template("ticket_form.html", ticket=None)
-
-
-def get_ticket(ticket_id):
-    connection = get_connection()
-    cursor = connection.cursor(dictionary=True)
+def find_ticket(ticket_id):
+    db = connect_db()
+    cursor = db.cursor(dictionary=True)
     cursor.execute(
         """
-        SELECT tickets.*, users.name AS creator_name, users.email AS creator_email
+        SELECT tickets.*, users.name AS author
         FROM tickets
         JOIN users ON tickets.user_id = users.id
         WHERE tickets.id = %s
         """,
-        (ticket_id,),
+        (ticket_id,)
     )
     ticket = cursor.fetchone()
     cursor.close()
-    connection.close()
+    db.close()
 
-    if ticket is None:
+    if not ticket:
         abort(404)
 
     if g.user["role"] != "admin" and ticket["user_id"] != g.user["id"]:
@@ -268,46 +221,75 @@ def get_ticket(ticket_id):
     return ticket
 
 
+@app.route("/tickets/new", methods=["GET", "POST"])
+@login_required
+def new_ticket():
+    if request.method == "POST":
+        title = request.form["title"].strip()
+        description = request.form["description"].strip()
+        priority = request.form.get("priority", "medium")
+
+        if not title or not description:
+            flash("Podaj tytuł i opis zgłoszenia.")
+        elif priority not in PRIORITY:
+            flash("Nieprawidłowy priorytet.")
+        else:
+            db = connect_db()
+            cursor = db.cursor()
+            cursor.execute(
+                """
+                INSERT INTO tickets (user_id, title, description, priority)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (g.user["id"], title, description, priority)
+            )
+            db.commit()
+            cursor.close()
+            db.close()
+            return redirect(url_for("dashboard"))
+
+    return render_template("ticket.html", ticket=None, mode="new")
+
+
 @app.route("/tickets/<int:ticket_id>")
 @login_required
 def ticket_details(ticket_id):
-    ticket = get_ticket(ticket_id)
-    return render_template("ticket_details.html", ticket=ticket)
+    ticket = find_ticket(ticket_id)
+    return render_template("ticket.html", ticket=ticket, mode="view")
 
 
 @app.route("/tickets/<int:ticket_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit_ticket(ticket_id):
-    ticket = get_ticket(ticket_id)
+    ticket = find_ticket(ticket_id)
 
     if request.method == "POST":
-        title = request.form.get("title", "").strip()
-        description = request.form.get("description", "").strip()
+        title = request.form["title"].strip()
+        description = request.form["description"].strip()
         priority = request.form.get("priority", "medium")
         status = ticket["status"]
 
         if g.user["role"] == "admin":
-            status = request.form.get("status", ticket["status"])
+            status = request.form.get("status", status)
 
         if not title or not description:
-            flash("Tytuł i opis nie mogą być puste.", "error")
-        elif priority not in PRIORITIES or status not in STATUSES:
-            flash("Wybrano nieprawidłową wartość.", "error")
+            flash("Podaj tytuł i opis zgłoszenia.")
+        elif priority not in PRIORITY or status not in STATUS:
+            flash("Nieprawidłowe dane.")
         else:
-            connection = get_connection()
-            cursor = connection.cursor()
+            db = connect_db()
+            cursor = db.cursor()
             cursor.execute(
                 """
                 UPDATE tickets
                 SET title = %s, description = %s, priority = %s, status = %s
                 WHERE id = %s
                 """,
-                (title, description, priority, status, ticket_id),
+                (title, description, priority, status, ticket_id)
             )
-            connection.commit()
+            db.commit()
             cursor.close()
-            connection.close()
-            flash("Zmiany zostały zapisane.", "success")
+            db.close()
             return redirect(url_for("ticket_details", ticket_id=ticket_id))
 
         ticket["title"] = title
@@ -315,41 +297,29 @@ def edit_ticket(ticket_id):
         ticket["priority"] = priority
         ticket["status"] = status
 
-    return render_template("ticket_form.html", ticket=ticket)
+    return render_template("ticket.html", ticket=ticket, mode="edit")
 
 
 @app.route("/tickets/<int:ticket_id>/delete", methods=["POST"])
-@admin_required
+@login_required
 def delete_ticket(ticket_id):
-    connection = get_connection()
-    cursor = connection.cursor()
+    if g.user["role"] != "admin":
+        abort(403)
+
+    db = connect_db()
+    cursor = db.cursor()
     cursor.execute("DELETE FROM tickets WHERE id = %s", (ticket_id,))
-    connection.commit()
+    db.commit()
     cursor.close()
-    connection.close()
+    db.close()
 
-    flash("Zgłoszenie zostało usunięte.", "success")
     return redirect(url_for("dashboard"))
-
-
-@app.errorhandler(403)
-def forbidden(error):
-    return render_template("error.html", title="Brak dostępu", message="Nie masz uprawnień do tej strony."), 403
-
-
-@app.errorhandler(404)
-def not_found(error):
-    return render_template("error.html", title="Nie znaleziono", message="Szukana strona lub zgłoszenie nie istnieje."), 404
 
 
 @app.errorhandler(mysql.connector.Error)
 def database_error(error):
-    app.logger.error("Błąd bazy danych: %s", error)
-    return render_template(
-        "error.html",
-        title="Problem z bazą danych",
-        message="Nie udało się połączyć z bazą danych. Sprawdź ustawienia i uruchom MySQL.",
-    ), 500
+    app.logger.error("Blad bazy danych: %s", error)
+    return "Nie udalo sie polaczyc z baza danych. Sprawdz ustawienia w pliku .env.", 500
 
 
 if __name__ == "__main__":
