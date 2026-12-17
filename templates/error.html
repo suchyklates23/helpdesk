@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | HelpDesk{% endblock %}
+
+{% block content %}
+<section class="empty-state">
+    <p class="eyebrow">HELPDESK</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    {% if g.user %}
+        <a class="button primary" href="{{ url_for('dashboard') }}">Wróć do zgłoszeń</a>
+    {% else %}
+        <a class="button primary" href="{{ url_for('login') }}">Wróć do logowania</a>
+    {% endif %}
+</section>
+{% endblock %}
