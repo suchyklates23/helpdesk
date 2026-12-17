@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Zgłoszenia | HelpDesk{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">PANEL ZGŁOSZEŃ</p>
+        <h1>{% if g.user.role == 'admin' %}Wszystkie zgłoszenia{% else %}Moje zgłoszenia{% endif %}</h1>
+        <p class="muted">Sprawdzaj postęp i zarządzaj problemami IT.</p>
+    </div>
+    <a class="button primary" href="{{ url_for('new_ticket') }}">+ Dodaj zgłoszenie</a>
+</div>
+
+<section class="filter-panel">
+    <form method="get" class="filters">
+        <div>
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                <option value="">Wszystkie</option>
+                {% for value, label in statuses.items() %}
+                    <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="priority">Priorytet</label>
+            <select id="priority" name="priority">
+                <option value="">Wszystkie</option>
+                {% for value, label in priorities.items() %}
+                    <option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="button secondary" type="submit">Filtruj</button>
+        <a class="clear-filter" href="{{ url_for('dashboard') }}">Wyczyść</a>
+    </form>
+</section>
+
+{% if tickets %}
+    <section class="ticket-list">
+        {% for ticket in tickets %}
+            <a class="ticket-card" href="{{ url_for('ticket_details', ticket_id=ticket.id) }}">
+                <div class="ticket-card-top">
+                    <span class="ticket-number">#{{ ticket.id }}</span>
+                    <span class="status status-{{ ticket.status }}">{{ statuses[ticket.status] }}</span>
+                </div>
+                <h2>{{ ticket.title }}</h2>
+                <p class="ticket-description">{{ ticket.description }}</p>
+                <div class="ticket-meta">
+                    <span>Priorytet: <strong>{{ priorities[ticket.priority] }}</strong></span>
+                    {% if g.user.role == 'admin' %}
+                        <span>Autor: {{ ticket.creator_name }}</span>
+                    {% endif %}
+                    <span>{{ ticket.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+                </div>
+            </a>
+        {% endfor %}
+    </section>
+{% else %}
+    <section class="empty-state">
+        <div class="empty-icon">+</div>
+        <h2>Brak zgłoszeń</h2>
+        <p class="muted">Nie ma jeszcze zgłoszeń pasujących do wybranych filtrów.</p>
+        <a class="button primary" href="{{ url_for('new_ticket') }}">Dodaj pierwsze zgłoszenie</a>
+    </section>
+{% endif %}
+{% endblock %}
