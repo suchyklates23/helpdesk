@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% if register %}
+    {% set page_title = "Rejestracja" %}
+{% else %}
+    {% set page_title = "Logowanie" %}
+{% endif %}
+
+{% block title %}{{ page_title }} - HelpDesk{% endblock %}
+
+{% block content %}
+<div class="account box">
+    <h1>{{ page_title }}</h1>
+
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% if register %}
+            <label>Imię lub nick
+                <input type="text" name="name" maxlength="100" required>
+            </label>
+        {% endif %}
+
+        <label>E-mail
+            <input type="email" name="email" required>
+        </label>
+
+        <label>Hasło
+            <input type="password" name="password" minlength="8" required>
+        </label>
+
+        <button class="button" type="submit">
+            {% if register %}Utwórz konto{% else %}Zaloguj się{% endif %}
+        </button>
+    </form>
+
+    {% if register %}
+        <p>Masz już konto? <a href="{{ url_for('login') }}">Zaloguj się</a></p>
+    {% else %}
+        <p>Nie masz konta? <a href="{{ url_for('register') }}">Zarejestruj się</a></p>
+    {% endif %}
+</div>
+{% endblock %}
