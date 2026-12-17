@@ -1,68 +1,68 @@
 {% extends "base.html" %}
 
-{% block title %}Zgłoszenia | HelpDesk{% endblock %}
+{% block title %}Zgłoszenia - HelpDesk{% endblock %}
 
 {% block content %}
-<div class="page-heading">
+<div class="heading">
     <div>
-        <p class="eyebrow">PANEL ZGŁOSZEŃ</p>
-        <h1>{% if g.user.role == 'admin' %}Wszystkie zgłoszenia{% else %}Moje zgłoszenia{% endif %}</h1>
-        <p class="muted">Sprawdzaj postęp i zarządzaj problemami IT.</p>
+        <h1>{% if g.user.role == "admin" %}Wszystkie zgłoszenia{% else %}Moje zgłoszenia{% endif %}</h1>
+        <p>Lista zgłoszonych problemów.</p>
     </div>
-    <a class="button primary" href="{{ url_for('new_ticket') }}">+ Dodaj zgłoszenie</a>
+    <a class="button" href="{{ url_for('new_ticket') }}">Dodaj zgłoszenie</a>
 </div>
 
-<section class="filter-panel">
-    <form method="get" class="filters">
-        <div>
-            <label for="status">Status</label>
-            <select id="status" name="status">
-                <option value="">Wszystkie</option>
-                {% for value, label in statuses.items() %}
-                    <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div>
-            <label for="priority">Priorytet</label>
-            <select id="priority" name="priority">
-                <option value="">Wszystkie</option>
-                {% for value, label in priorities.items() %}
-                    <option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <button class="button secondary" type="submit">Filtruj</button>
-        <a class="clear-filter" href="{{ url_for('dashboard') }}">Wyczyść</a>
-    </form>
-</section>
+<form class="filters" method="get">
+    <label>Status
+        <select name="status">
+            <option value="">Wszystkie</option>
+            {% for value, name in STATUS.items() %}
+                <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+
+    <label>Priorytet
+        <select name="priority">
+            <option value="">Wszystkie</option>
+            {% for value, name in PRIORITY.items() %}
+                <option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+
+    <button class="button secondary" type="submit">Filtruj</button>
+    <a href="{{ url_for('dashboard') }}">Wyczyść</a>
+</form>
 
 {% if tickets %}
-    <section class="ticket-list">
-        {% for ticket in tickets %}
-            <a class="ticket-card" href="{{ url_for('ticket_details', ticket_id=ticket.id) }}">
-                <div class="ticket-card-top">
-                    <span class="ticket-number">#{{ ticket.id }}</span>
-                    <span class="status status-{{ ticket.status }}">{{ statuses[ticket.status] }}</span>
-                </div>
-                <h2>{{ ticket.title }}</h2>
-                <p class="ticket-description">{{ ticket.description }}</p>
-                <div class="ticket-meta">
-                    <span>Priorytet: <strong>{{ priorities[ticket.priority] }}</strong></span>
-                    {% if g.user.role == 'admin' %}
-                        <span>Autor: {{ ticket.creator_name }}</span>
-                    {% endif %}
-                    <span>{{ ticket.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                </div>
-            </a>
-        {% endfor %}
-    </section>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Temat</th>
+                    {% if g.user.role == "admin" %}<th>Autor</th>{% endif %}
+                    <th>Priorytet</th>
+                    <th>Status</th>
+                    <th>Data</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ticket in tickets %}
+                    <tr>
+                        <td><a href="{{ url_for('ticket_details', ticket_id=ticket.id) }}">{{ ticket.title }}</a></td>
+                        {% if g.user.role == "admin" %}<td>{{ ticket.author }}</td>{% endif %}
+                        <td>{{ PRIORITY[ticket.priority] }}</td>
+                        <td>{{ STATUS[ticket.status] }}</td>
+                        <td>{{ ticket.created_at.strftime('%d.%m.%Y') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 {% else %}
-    <section class="empty-state">
-        <div class="empty-icon">+</div>
-        <h2>Brak zgłoszeń</h2>
-        <p class="muted">Nie ma jeszcze zgłoszeń pasujących do wybranych filtrów.</p>
-        <a class="button primary" href="{{ url_for('new_ticket') }}">Dodaj pierwsze zgłoszenie</a>
-    </section>
+    <div class="box">
+        <p>Nie ma jeszcze zgłoszeń.</p>
+        <a href="{{ url_for('new_ticket') }}">Dodaj pierwsze zgłoszenie</a>
+    </div>
 {% endif %}
 {% endblock %}
