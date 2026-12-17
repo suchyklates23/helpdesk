@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% if mode == "new" %}
+    {% set page_title = "Nowe zgłoszenie" %}
+{% elif mode == "edit" %}
+    {% set page_title = "Edytuj zgłoszenie" %}
+{% else %}
+    {% set page_title = ticket.title %}
+{% endif %}
+
+{% block title %}{{ page_title }} - HelpDesk{% endblock %}
+
+{% block content %}
+{% if mode == "view" %}
+    <a href="{{ url_for('dashboard') }}">← Wróć do listy</a>
+    <div class="box">
+        <h1>{{ ticket.title }}</h1>
+        <p><b>Autor:</b> {{ ticket.author }}</p>
+        <p><b>Priorytet:</b> {{ PRIORITY[ticket.priority] }}</p>
+        <p><b>Status:</b> {{ STATUS[ticket.status] }}</p>
+        <hr>
+        <p class="description">{{ ticket.description }}</p>
+
+        <a class="button" href="{{ url_for('edit_ticket', ticket_id=ticket.id) }}">Edytuj</a>
+
+        {% if g.user.role == "admin" %}
+            <form class="inline" method="post" action="{{ url_for('delete_ticket', ticket_id=ticket.id) }}" onsubmit="return confirm('Usunąć to zgłoszenie?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button delete" type="submit">Usuń</button>
+            </form>
+        {% endif %}
+    </div>
+{% else %}
+    <a href="{{ url_for('dashboard') }}">← Wróć do listy</a>
+    <div class="box form-box">
+        <h1>{{ page_title }}</h1>
+
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label>Tytuł
+                <input type="text" name="title" maxlength="150" value="{{ ticket.title if ticket else '' }}" required>
+            </label>
+
+            <label>Opis problemu
+                <textarea name="description" rows="6" required>{{ ticket.description if ticket else '' }}</textarea>
+            </label>
+
+            <label>Priorytet
+                <select name="priority">
+                    {% for value, name in PRIORITY.items() %}
+                        <option value="{{ value }}" {% if (ticket and ticket.priority == value) or (not ticket and value == "medium") %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            {% if ticket and g.user.role == "admin" %}
+                <label>Status
+                    <select name="status">
+                        {% for value, name in STATUS.items() %}
+                            <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+
+            <button class="button" type="submit">Zapisz</button>
+        </form>
+    </div>
+{% endif %}
+{% endblock %}
